@@ -11,10 +11,26 @@ let
     "seerr"
   ];
 
+  qbittorrentPeerPort = "51104";
+
+  # The network must have IPv6 so qBittorrent announces an address that is
+  # reachable from outside (IPv4 is behind CGNAT). Docker cannot enable IPv6 on
+  # an existing network, so an IPv4-only one is recreated.
   ensureServarrNetwork = pkgs.writeShellScript "ensure-servarr-network" ''
-    if ! ${pkgs.docker}/bin/docker network inspect servarr_network >/dev/null 2>&1; then
-      ${pkgs.docker}/bin/docker network create servarr_network
+    set -euo pipefail
+
+    docker=${pkgs.docker}/bin/docker
+    ipv6Enabled=$($docker network inspect --format '{{.EnableIPv6}}' servarr_network 2>/dev/null || true)
+
+    if [ "$ipv6Enabled" = "true" ]; then
+      exit 0
     fi
+
+    if [ "$ipv6Enabled" = "false" ]; then
+      $docker network rm servarr_network
+    fi
+
+    $docker network create --ipv6 --subnet fd00:dead:cafe::/64 servarr_network
   '';
 in
 {
@@ -41,7 +57,13 @@ in
         environment = {
           WEBUI_PORT = "8180";
         };
-        ports = [ "8180:8180" ];
+        ports = [
+          # WebUI: IPv4 only, so it is never published on a public IPv6 address.
+          "0.0.0.0:8180:8180"
+          # Peers: IPv6 only, the router must allow this port inbound.
+          "[::]:${qbittorrentPeerPort}:${qbittorrentPeerPort}/tcp"
+          "[::]:${qbittorrentPeerPort}:${qbittorrentPeerPort}/udp"
+        ];
         volumes = [
           "/srv/configs/servarr/qbittorrent:/config"
           "/media/all/servarr/downloads:/media/downloads"
