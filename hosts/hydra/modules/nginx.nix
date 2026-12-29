@@ -66,11 +66,12 @@
         default = "http_status:404";
         
         ingress = {
-          # Define your services here
-          "plex.edubarr.dev" = "http://localhost:32400";
-          "jellyfin.edubarr.dev" = "http://localhost:8096";
-          "seerr.edubarr.dev" = "http://localhost:5055";
-          "ittools.edubarr.dev" = "http://localhost:8086";
+          # Use 127.0.0.1, not localhost: localhost may resolve to ::1, and not
+          # every container listens on IPv6.
+          "plex.edubarr.dev" = "http://127.0.0.1:32400";
+          "jellyfin.edubarr.dev" = "http://127.0.0.1:8096";
+          "seerr.edubarr.dev" = "http://127.0.0.1:5055";
+          "ittools.edubarr.dev" = "http://127.0.0.1:8086";
         };
       };
     };
